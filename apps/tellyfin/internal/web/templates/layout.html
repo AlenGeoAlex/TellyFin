@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TellyFin · Index</title>
+<link rel="stylesheet" href="/static/pico.min.css">
+<link rel="stylesheet" href="/static/site.css">
+<script src="/static/htmx.min.js" defer></script>
+</head>
+<body hx-boost="true">
+<header class="container">
+  <nav>
+    <ul><li><a href="/"><strong>TellyFin</strong> · Index</a></li></ul>
+    <ul><li>
+      <form action="/search" role="search">
+        <input type="search" name="q" placeholder="silo s2e4, kombuseevi 2025…" value="{{.Query}}" aria-label="Search the index"
+          hx-get="/search" hx-trigger="input changed delay:400ms, search" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="true">
+      </form>
+    </li></ul>
+  </nav>
+</header>
+{{template "main" .}}
+</body>
+</html>
+{{define "file-cells"}}
+  <td>{{.Title}}{{if .Year}} <small>({{.Year}})</small>{{end}}</td>
+  <td>{{episode .}}</td>
+  <td>{{.Resolution}}{{if .Codec}} <small>{{.Codec}}</small>{{end}}</td>
+  <td>{{join .Languages ", "}}</td>
+  <td class="num">{{size .Size}}</td>
+  <td class="name" title="{{.FileName}}">{{.FileName}}</td>
+{{end}}

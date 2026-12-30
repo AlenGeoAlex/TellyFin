@@ -52,8 +52,10 @@ jobs:
         id: build
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: Dockerfile
+          # The Go rewrite (apps/tellyfin). The TypeScript bot's last image is 0.0.13.
+          context: apps/tellyfin
+          file: apps/tellyfin/Dockerfile
+          build-args: VERSION=${{ github.ref_name }}
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}

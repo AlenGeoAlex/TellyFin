@@ -1,0 +1,5 @@
+# data/ holds the Telegram session (a login credential) and the database: never in an image.
+data/
+**/__pycache__/
+*.db
+*.md

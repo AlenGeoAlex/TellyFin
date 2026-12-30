@@ -1,0 +1,32 @@
+{{define "main"}}
+<main class="container">
+  <hgroup>
+    <h2>Channels</h2>
+    <p>{{len .Channels}} channels · {{.Files}} files. Refreshes every 30 seconds.</p>
+  </hgroup>
+  <figure id="channels" hx-get="/" hx-trigger="every 30s" hx-select="#channels" hx-swap="outerHTML" hx-disinherit="*">
+  {{if .Channels}}
+  <table class="striped">
+    <thead><tr><th>Channel</th><th>Role</th><th class="num">Files</th><th>Backfill</th><th>Newest file</th></tr></thead>
+    <tbody>
+    {{range .Channels}}
+      <tr>
+        <td><a href="/channels/{{.ID}}">{{.Title}}</a>{{if .Username}} <small>@{{.Username}}</small>{{end}}</td>
+        <td>{{if .Indexed}}indexed{{end}}{{if and .Indexed .DropIn}} · {{end}}{{if .DropIn}}drop{{end}}{{if not (or .Indexed .DropIn)}}<small>not indexed</small>{{end}}</td>
+        <td class="num">{{.Releases}}</td>
+        <td>
+          {{if .BackfillDone}}done
+          {{else if .Indexed}}<progress value="{{.BackfillShare}}" max="1"></progress> <small>{{percent .BackfillShare}}</small>
+          {{else}}<small>stopped</small>{{end}}
+        </td>
+        <td>{{ago .LastPostedAt}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p>No channels yet. Send <code>/index add @channel</code> in Saved Messages.</p>
+  {{end}}
+  </figure>
+</main>
+{{end}}
