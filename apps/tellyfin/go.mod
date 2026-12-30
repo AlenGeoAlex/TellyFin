@@ -7,6 +7,7 @@ require (
 	github.com/bodgit/sevenzip v1.6.8
 	github.com/cavaliergopher/grab/v3 v3.0.1
 	github.com/cyruzin/golang-tmdb v1.9.4
+	github.com/dustin/go-humanize v1.1.0
 	github.com/gotd/contrib v0.26.0
 	github.com/gotd/log v0.1.0
 	github.com/gotd/td v0.180.0
@@ -32,7 +33,6 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dlclark/regexp2 v1.12.0 // indirect
-	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/ghodss/yaml v1.0.0 // indirect
 	github.com/go-faster/errors v0.8.0 // indirect

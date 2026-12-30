@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
@@ -71,10 +72,7 @@ func (s *Store) Search(ctx context.Context, q Query) ([]Hit, error) {
 		args = append(args, q.Episode, q.Episode)
 	}
 
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT r.id, IFNULL(r.parsed_kind, ''), r.parsed_title, IFNULL(r.parsed_year, 0), IFNULL(r.parsed_season, 0),
-			IFNULL(r.parsed_episode, 0), IFNULL(r.parsed_episode_last, 0), IFNULL(r.resolution, ''), IFNULL(r.codec, ''),
-			IFNULL(r.source_tag, ''), IFNULL(r.audio_langs, ''), IFNULL(r.size, 0), r.file_name, IFNULL(r.caption, '')
+	rows, err := s.db.QueryContext(ctx, `SELECT `+hitColumns+`, IFNULL(r.caption, '')
 		FROM release_fts JOIN release r ON r.id = release_fts.rowid
 		WHERE `+strings.Join(where, " AND ")+`
 		ORDER BY release_fts.rank LIMIT 500`, args...)
@@ -86,16 +84,12 @@ func (s *Store) Search(ctx context.Context, q Query) ([]Hit, error) {
 	var hits []Hit
 	for rows.Next() {
 		var h Hit
-		var langs, caption string
-		if err := rows.Scan(&h.ReleaseID, &h.Kind, &h.Title, &h.Year, &h.Season, &h.Episode, &h.EpisodeLast,
-			&h.Resolution, &h.Codec, &h.Source, &langs, &h.Size, &h.FileName, &caption); err != nil {
+		var caption string
+		if err := scanHit(rows, &h, &caption); err != nil {
 			return nil, err
 		}
 		if h.Score = coverage(grams, h.Title+" "+h.FileName+" "+caption); h.Score < minScore {
 			continue
-		}
-		if langs != "" {
-			h.Languages = strings.Split(langs, ",")
 		}
 		hits = append(hits, h)
 	}
@@ -113,6 +107,54 @@ func (s *Store) Search(ctx context.Context, q Query) ([]Hit, error) {
 		hits = hits[:limit]
 	}
 	return hits, s.addPlaces(ctx, hits)
+}
+
+// ChannelFiles lists the files indexed from one chat, newest post first, below message id
+// below (0: from the newest). Each hit's one place is that post; page on with the last
+// hit's Places[0].MessageID.
+func (s *Store) ChannelFiles(ctx context.Context, chatID int64, below, limit int) ([]Hit, error) {
+	if below <= 0 {
+		below = 1<<31 - 1
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+hitColumns+`, rs.message_id, IFNULL(rs.posted_at, 0)
+		FROM release_source rs JOIN release r ON r.id = rs.release_id
+		WHERE rs.chat_id = ? AND rs.message_id < ?
+		ORDER BY rs.message_id DESC LIMIT ?`, chatID, below, cmpOr(limit, 50))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var hits []Hit
+	for rows.Next() {
+		var h Hit
+		var p Place
+		var posted int64
+		if err := scanHit(rows, &h, &p.MessageID, &posted); err != nil {
+			return nil, err
+		}
+		p.ChatID, h.PostedAt, h.Places = chatID, time.Unix(posted, 0), []Place{p}
+		hits = append(hits, h)
+	}
+	return hits, rows.Err()
+}
+
+// hitColumns are the release columns scanHit reads, for queries aliasing release as r.
+const hitColumns = `r.id, IFNULL(r.parsed_kind, ''), r.parsed_title, IFNULL(r.parsed_year, 0), IFNULL(r.parsed_season, 0),
+	IFNULL(r.parsed_episode, 0), IFNULL(r.parsed_episode_last, 0), IFNULL(r.resolution, ''), IFNULL(r.codec, ''),
+	IFNULL(r.source_tag, ''), IFNULL(r.audio_langs, ''), IFNULL(r.size, 0), r.file_name`
+
+// scanHit reads hitColumns into h, then any further columns into more.
+func scanHit(rows *sql.Rows, h *Hit, more ...any) error {
+	var langs string
+	dest := append([]any{&h.ReleaseID, &h.Kind, &h.Title, &h.Year, &h.Season, &h.Episode, &h.EpisodeLast,
+		&h.Resolution, &h.Codec, &h.Source, &langs, &h.Size, &h.FileName}, more...)
+	if err := rows.Scan(dest...); err != nil {
+		return err
+	}
+	if langs != "" {
+		h.Languages = strings.Split(langs, ",")
+	}
+	return nil
 }
 
 // addPlaces fills each hit's messages, newest first.

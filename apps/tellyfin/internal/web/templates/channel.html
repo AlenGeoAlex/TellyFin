@@ -1,0 +1,29 @@
+{{define "main"}}
+<main class="container">
+  <hgroup>
+    <h2>{{.Channel.Title}}</h2>
+    <p>{{if .Channel.Username}}@{{.Channel.Username}} · {{end}}{{.Channel.Releases}} files ·
+      backfill {{if .Channel.BackfillDone}}done{{else}}{{percent .Channel.BackfillShare}}{{end}}</p>
+  </hgroup>
+  {{if .Files}}
+  <figure>
+  <table class="striped">
+    <thead><tr><th>Title</th><th>Episode</th><th>Quality</th><th>Languages</th><th class="num">Size</th><th>File</th><th>Posted</th></tr></thead>
+    <tbody>{{template "rows" .}}</tbody>
+  </table>
+  </figure>
+  {{else}}
+  <p>No files indexed from this channel yet.</p>
+  {{end}}
+</main>
+{{end}}
+{{define "rows"}}
+  {{range .Files}}
+  <tr>{{template "file-cells" .}}<td><a href="{{link (index .Places 0)}}" target="_blank" rel="noopener">{{ago .PostedAt}}</a></td></tr>
+  {{end}}
+  {{if .More}}
+  <tr hx-get="/channels/{{.Channel.ID}}?below={{.More}}" hx-trigger="revealed" hx-swap="outerHTML" hx-push-url="false">
+    <td colspan="7" aria-busy="true">Loading older files…</td>
+  </tr>
+  {{end}}
+{{end}}

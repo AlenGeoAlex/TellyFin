@@ -58,6 +58,7 @@ internal/metadata/   title information           ── Provider       (tmdb, on
 internal/library/    the file job                names and moves videos into the library, duplicates, Jellyfin scans
 internal/search/     finding releases            ── Provider       (local index; later live telegram, a Stremio addon)
 internal/chat/       talking to you              ── Command (a cobra command), Messenger; Router reads Saved Messages
+internal/web/        the index page              read-only channels, files and search; /healthz (html/template, htmx, Pico.css, embedded)
 internal/telegram/   gotd client, session, updates, history pages; implements chat.Messenger
 ```
 
@@ -160,6 +161,28 @@ You opt channels in; their files become searchable without asking Telegram at se
   FTS5 trigram index (any shared trigram), then must contain at least 60% of the query's trigrams,
   which tolerates a missing or wrong letter. Results are grouped by title and year, best quality
   first, each file with its `#id`, episode, quality, languages, size and channel.
+
+### Index page
+
+A read-only web page of the index, served by the bot itself on `HTTP_ADDR` (default `:8080`;
+empty turns it off). Everything it needs (templates, htmx 2.0.4, Pico.css 2.0.6, a small stylesheet)
+is embedded in the binary, so it needs no build step and no internet.
+
+- **Channels** (`/`): every channel that is indexed, a drop channel, or has files: its role, files,
+  backfill progress and when its newest file was posted. Refreshes itself every 30 seconds.
+  Backfill progress is how far below the newest message id the backfill has reached, since ids
+  count up from 1 within a channel.
+- **A channel** (`/channels/{id}`): its files, newest post first, with what the parser read
+  (title, episode, quality, languages, size); older ones load as you scroll. Each links to the
+  post in Telegram.
+- **Search** (`/search?q=`): as you type, through the same parsing and ranking as `/search`.
+- **`/healthz`**: `ok`, or 503 while Telegram is disconnected.
+
+It has no login: it is reached only through the Cloudflare tunnel (a route such as
+`tellyfin.alenalex.me` → `http://tellyfin:8080`), behind Cloudflare Access, and no port is published
+on the VPS. Containers on the same Docker network can reach it, which is fine while it only reads.
+Once it gets controls (pausing a backfill, removing a channel, starting a download), it should sign
+you in itself, with Zitadel over OpenID Connect, since Access's home-network Bypass sends no token.
 
 ## Downloads
 

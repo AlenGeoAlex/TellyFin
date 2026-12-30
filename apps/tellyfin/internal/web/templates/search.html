@@ -1,0 +1,23 @@
+{{define "main"}}
+<main class="container">
+  {{if not .Query}}
+  <p>Type a title in the search box: a year or <code>s2e4</code> narrows it, as in <code>/search</code>.</p>
+  {{else if not .Files}}
+  <p>Nothing indexed matches “{{.Query}}”.</p>
+  {{else}}
+  <hgroup><h2>“{{.Query}}”</h2><p>{{len .Files}} {{if eq (len .Files) 1}}file{{else}}files{{end}}, best match first.</p></hgroup>
+  <figure>
+  <table class="striped">
+    <thead><tr><th>Title</th><th>Episode</th><th>Quality</th><th>Languages</th><th class="num">Size</th><th>File</th><th>Posted in</th></tr></thead>
+    <tbody>
+    {{range .Files}}
+      <tr>{{template "file-cells" .}}
+        <td>{{range $i, $p := .Places}}{{if $i}}<br>{{end}}<a href="{{link $p}}" target="_blank" rel="noopener">{{or $p.Channel "a chat"}}</a>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </figure>
+  {{end}}
+</main>
+{{end}}

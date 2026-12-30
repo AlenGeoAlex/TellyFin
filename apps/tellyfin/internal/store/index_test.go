@@ -179,3 +179,37 @@ func TestPasswordsAndPrompts(t *testing.T) {
 		t.Fatal("a question was answered twice")
 	}
 }
+
+func TestChannelOverviewAndFiles(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	must(0, s.SaveChannel(ctx, Channel{ID: 7, AccessHash: 1, Title: "Tamil HQ"}))(t)
+	must(0, s.SaveChannel(ctx, Channel{ID: 8, AccessHash: 1, Title: "Unused"}))(t)
+	must(0, s.SetIndexed(ctx, 7, true))(t)
+	must(0, s.SeenMessage(ctx, 7, 1000))(t)
+	must(0, s.SetBackfillCursor(ctx, 7, 250, false))(t)
+	posted := time.Unix(1_700_000_000, 0)
+	for i := 1; i <= 5; i++ {
+		must2(s.AddRelease(ctx, NewRelease{ChatID: 7, MessageID: 900 + i, DocumentID: int64(i), PostedAt: posted.Add(time.Duration(i) * time.Hour),
+			FileName: "Silo.S02E0" + string(rune('0'+i)) + ".mkv", Kind: "episode", Title: "Silo", Season: 2, Episode: i,
+			Languages: []string{"en", "ta"}}))(t)
+	}
+
+	list := must(s.Channels(ctx))(t)
+	if len(list) != 1 || list[0].ID != 7 || list[0].Releases != 5 || !list[0].LastPostedAt.Equal(posted.Add(5*time.Hour)) {
+		t.Fatalf("channels (8 has no role and no files, so it is left out): %+v", list)
+	}
+	if got := list[0].BackfillShare(); got != 0.75 {
+		t.Errorf("backfill share: %v", got)
+	}
+
+	page := must(s.ChannelFiles(ctx, 7, 0, 2))(t)
+	if len(page) != 2 || page[0].Episode != 5 || page[1].Episode != 4 || page[0].Places[0].MessageID != 905 ||
+		len(page[0].Languages) != 2 || !page[0].PostedAt.Equal(posted.Add(5*time.Hour)) {
+		t.Fatalf("first page, newest first: %+v", page)
+	}
+	next := must(s.ChannelFiles(ctx, 7, page[1].Places[0].MessageID, 10))(t)
+	if len(next) != 3 || next[0].Episode != 3 || next[2].Episode != 1 {
+		t.Fatalf("next page: %+v", next)
+	}
+}

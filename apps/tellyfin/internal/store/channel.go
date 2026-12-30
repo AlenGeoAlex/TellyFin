@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Channel is a Telegram channel or group TellyFin knows.
@@ -20,7 +21,21 @@ type Channel struct {
 	BackfillCursor int
 	BackfillDone   bool
 	LastMessageID  int
-	Releases       int // files indexed from it, filled by Channels
+	Releases       int       // files indexed from it
+	LastPostedAt   time.Time // when its newest indexed file was posted; zero without files
+}
+
+// BackfillShare is how much of the channel's history the backfill has read, 0..1. It walks
+// down from the newest message, and message ids count up from 1 within a channel, so the
+// share of ids left behind is a fair measure.
+func (c Channel) BackfillShare() float64 {
+	switch {
+	case c.BackfillDone:
+		return 1
+	case c.BackfillCursor <= 0 || c.LastMessageID <= 0:
+		return 0
+	}
+	return min(1, float64(c.LastMessageID-c.BackfillCursor)/float64(c.LastMessageID))
 }
 
 // SaveChannel stores a channel's current name and access hash, keeping its index state.
@@ -97,6 +112,12 @@ func (s *Store) GetChannel(ctx context.Context, id int64) (Channel, error) {
 	return list[0], nil
 }
 
+// Channels lists every channel that is indexed, a drop channel, or has files indexed.
+func (s *Store) Channels(ctx context.Context) ([]Channel, error) {
+	return s.channels(ctx, `WHERE c.indexed = 1 OR c.drop_in = 1
+		OR EXISTS (SELECT 1 FROM release_source rs WHERE rs.chat_id = c.id)`)
+}
+
 // IndexedChannels lists the channels opted in, with how many files each has.
 func (s *Store) IndexedChannels(ctx context.Context) ([]Channel, error) {
 	return s.channels(ctx, `WHERE c.indexed = 1`)
@@ -105,7 +126,8 @@ func (s *Store) IndexedChannels(ctx context.Context) ([]Channel, error) {
 func (s *Store) channels(ctx context.Context, where string, args ...any) ([]Channel, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT c.id, c.access_hash, IFNULL(c.username, ''), c.title, c.indexed, c.drop_in, c.backfill_cursor, c.last_message_id,
-			(SELECT COUNT(*) FROM release_source rs WHERE rs.chat_id = c.id)
+			(SELECT COUNT(*) FROM release_source rs WHERE rs.chat_id = c.id),
+			(SELECT IFNULL(MAX(rs.posted_at), 0) FROM release_source rs WHERE rs.chat_id = c.id)
 		FROM channel c `+where+` ORDER BY c.title`, args...)
 	if err != nil {
 		return nil, err
@@ -115,8 +137,13 @@ func (s *Store) channels(ctx context.Context, where string, args ...any) ([]Chan
 	for rows.Next() {
 		var c Channel
 		var cursor sql.NullInt64
-		if err := rows.Scan(&c.ID, &c.AccessHash, &c.Username, &c.Title, &c.Indexed, &c.DropIn, &cursor, &c.LastMessageID, &c.Releases); err != nil {
+		var posted int64
+		if err := rows.Scan(&c.ID, &c.AccessHash, &c.Username, &c.Title, &c.Indexed, &c.DropIn, &cursor, &c.LastMessageID,
+			&c.Releases, &posted); err != nil {
 			return nil, err
+		}
+		if posted > 0 {
+			c.LastPostedAt = time.Unix(posted, 0)
 		}
 		c.BackfillCursor, c.BackfillDone = int(cursor.Int64), !cursor.Valid
 		out = append(out, c)

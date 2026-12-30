@@ -1,0 +1,7 @@
+/* Additions to Pico: wide tables, numbers right-aligned, long file names cut short. */
+.container { max-width: 1400px; }
+table { font-size: 0.875rem; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.name { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--pico-font-family-monospace); font-size: 0.8rem; }
+progress { width: 6rem; margin: 0; vertical-align: middle; }
+nav input[type=search] { margin: 0; min-width: 22rem; }

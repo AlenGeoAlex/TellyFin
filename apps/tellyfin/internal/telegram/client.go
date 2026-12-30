@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/gotd/contrib/middleware/floodwait"
@@ -48,7 +49,11 @@ type Client struct {
 	on      *Handlers
 	self    int64   // your user id, set once connected
 	sent    sentIDs // messages TellyFin sent, so they are never read back as commands
+	ready   atomic.Bool
 }
+
+// Connected reports whether the connection to Telegram is up.
+func (c *Client) Connected() bool { return c.ready.Load() }
 
 // New builds a client; nothing connects until Run or Login. With on set, the client
 // receives updates (new channel posts, your own messages) and hands them to on.
@@ -118,4 +123,5 @@ func (c *Client) onFrozen(_ context.Context, state telegram.FreezeState) {
 
 func (c *Client) onConnectionState(state telegram.ConnectionState) {
 	c.log.Debug("connection state", "state", state.String())
+	c.ready.Store(state == telegram.ConnectionStateReady)
 }

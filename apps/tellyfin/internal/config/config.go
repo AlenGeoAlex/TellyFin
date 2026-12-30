@@ -80,7 +80,7 @@ type Library struct {
 }
 
 type HTTP struct {
-	// Addr serves the health endpoint.
+	// Addr serves the index page and /healthz; "" turns them off.
 	Addr string
 }
 

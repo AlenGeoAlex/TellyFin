@@ -37,14 +37,7 @@ func (c searchCommand) cobra() *cobra.Command {
 
 func (c searchCommand) run(ctx context.Context, args []string) (string, error) {
 	text := strings.Join(args, " ")
-	q := store.Query{Text: text, Limit: maxHits}
-	if r, err := c.ix.parser.Parse(ctx, text, ""); err == nil && r.Title != "" {
-		q.Text, q.Year, q.Season = r.Title, r.Year, r.Season
-		if len(r.Episodes) > 0 {
-			q.Episode = r.Episodes[0]
-		}
-	}
-	hits, err := c.ix.store.Search(ctx, q)
+	hits, err := c.ix.Find(ctx, text, maxHits)
 	if err != nil {
 		return "", err
 	}
@@ -52,6 +45,19 @@ func (c searchCommand) run(ctx context.Context, args []string) (string, error) {
 		return fmt.Sprintf("🔎 Nothing indexed matches %q.", text), nil
 	}
 	return formatHits(text, hits), nil
+}
+
+// Find searches the index for text. The text is read by the same parser as file names, so
+// "silo s2", "silo s02e04" and "kombuseevi 2025" become filters.
+func (ix *Indexer) Find(ctx context.Context, text string, limit int) ([]store.Hit, error) {
+	q := store.Query{Text: text, Limit: limit}
+	if r, err := ix.parser.Parse(ctx, text, ""); err == nil && r.Title != "" {
+		q.Text, q.Year, q.Season = r.Title, r.Year, r.Season
+		if len(r.Episodes) > 0 {
+			q.Episode = r.Episodes[0]
+		}
+	}
+	return ix.store.Search(ctx, q)
 }
 
 // group is the files of one title (and year), in the order search ranked them.

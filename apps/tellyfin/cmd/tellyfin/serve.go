@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/AlenGeoAlex/TellyFin/apps/tellyfin/internal/parse"
 	"github.com/AlenGeoAlex/TellyFin/apps/tellyfin/internal/store"
 	"github.com/AlenGeoAlex/TellyFin/apps/tellyfin/internal/telegram"
+	"github.com/AlenGeoAlex/TellyFin/apps/tellyfin/internal/web"
 )
 
 func runCommand(e *env) *cobra.Command {
@@ -149,6 +151,23 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	router.Add(indexer.Commands()...)
 	router.Add(downloads.Commands()...)
 	router.Add(files.Commands()...)
+
+	if cfg.HTTP.Addr != "" { // the index page and /healthz
+		site, err := web.New(db, indexer, func() error {
+			if !tgc.Connected() {
+				return errors.New("not connected to Telegram")
+			}
+			return nil
+		}, log)
+		if err != nil {
+			return err
+		}
+		go func() {
+			if err := site.Run(ctx, cfg.HTTP.Addr); err != nil {
+				log.Error("index page stopped", "addr", cfg.HTTP.Addr, "err", err)
+			}
+		}()
+	}
 
 	runner := jobs.NewRunner(db, log, jobs.Options{})
 	indexer.Register(runner)
