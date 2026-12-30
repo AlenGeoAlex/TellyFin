@@ -1,0 +1,3 @@
+# Runtime data: SQLite database, Telegram session (a login credential), peek dumps
+data/
+__pycache__/
