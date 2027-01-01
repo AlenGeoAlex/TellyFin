@@ -39,7 +39,11 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	s := &Store{db: db, now: time.Now}
-	if err := s.migrate(ctx); err != nil {
+	err = s.migrate(ctx)
+	if err == nil {
+		err = s.fillTitleKeys(ctx)
+	}
+	if err != nil {
 		_ = db.Close()
 		return nil, err
 	}

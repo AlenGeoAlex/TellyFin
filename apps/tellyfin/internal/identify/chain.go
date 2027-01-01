@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/AlenGeoAlex/TellyFin/apps/tellyfin/internal/media"
 	"github.com/AlenGeoAlex/TellyFin/apps/tellyfin/internal/metadata"
@@ -146,13 +145,8 @@ func (NameOnly) Apply(_ context.Context, _ media.Release, _ Hints, g *Guess) err
 	return nil
 }
 
-// Normalize is a title for comparing: lower case, letters and digits of any script,
-// single spaces, "&" as "and", no leading "the".
-func Normalize(s string) string {
-	s = strings.ReplaceAll(strings.ToLower(s), "&", " and ")
-	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
-	return strings.TrimPrefix(s, "the ")
-}
+// Normalize is media.Normalize, kept here where identification reads it.
+func Normalize(s string) string { return media.Normalize(s) }
 
 var (
 	tmdbLink = regexp.MustCompile(`(?i)themoviedb\.org/(movie|tv)/(\d+)`)

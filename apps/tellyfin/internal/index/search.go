@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -158,10 +157,7 @@ func episodeLabel(h store.Hit) string {
 }
 
 // resolutionRank orders "2160p" > "1080p" > "720p" > ...; unknown is last.
-func resolutionRank(r string) int {
-	n, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimSuffix(r, "p"), "i"))
-	return n
-}
+func resolutionRank(r string) int { return store.ResolutionRank(r) }
 
 func plural(n int, word string) string {
 	if n == 1 {

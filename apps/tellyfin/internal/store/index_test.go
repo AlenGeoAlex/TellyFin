@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -211,5 +212,65 @@ func TestChannelOverviewAndFiles(t *testing.T) {
 	next := must(s.ChannelFiles(ctx, 7, page[1].Places[0].MessageID, 10))(t)
 	if len(next) != 3 || next[0].Episode != 3 || next[2].Episode != 1 {
 		t.Fatalf("next page: %+v", next)
+	}
+}
+
+func TestTitles(t *testing.T) {
+	s, _ := open(t)
+	ctx := context.Background()
+	posted := time.Unix(1_700_000_000, 0)
+	msg := 0
+	add := func(chat int64, doc int64, name, title string, year, season, ep, last int, res string) int64 {
+		msg++
+		id, _ := must2(s.AddRelease(ctx, NewRelease{ChatID: chat, MessageID: msg, DocumentID: doc, PostedAt: posted.Add(time.Duration(msg) * time.Minute),
+			FileName: name, Title: title, Year: year, Season: season, Episode: ep, EpisodeLast: last, Resolution: res, Languages: []string{"ml"}}))(t)
+		return id
+	}
+	add(1, 1, "Thudarum.2025.1080p.mkv", "Thudarum", 2025, 0, 0, 0, "1080p")
+	add(2, 1, "Thudarum.2025.1080p.mkv", "Thudarum", 2025, 0, 0, 0, "1080p") // the same file elsewhere
+	add(1, 2, "THUDARUM 720p.mkv", "THUDARUM", 0, 0, 0, 0, "720p")           // no year: joins 2025
+	add(1, 3, "Drishyam.2013.mkv", "Drishyam", 2013, 0, 0, 0, "720p")
+	add(1, 4, "Drishyam.2021.mkv", "Drishyam", 2021, 0, 0, 0, "1080p")
+	add(1, 5, "Drishyam.mkv", "Drishyam", 0, 0, 0, 0, "") // two years: stays apart
+	dark1 := add(1, 6, "Dark.S01E01.mkv", "Dark", 2017, 1, 1, 0, "1080p")
+	add(1, 7, "Dark.S01E01-E03.mkv", "Dark", 2017, 1, 1, 3, "720p")
+
+	list, total := must2(s.Titles(ctx, TitleQuery{}))(t)
+	got := map[string]TitleSummary{}
+	for _, ti := range list {
+		got[fmt.Sprintf("%s %d", ti.Key, ti.Year)] = ti
+	}
+	if total != 5 || len(got) != 5 {
+		t.Fatalf("titles: %d %+v", total, list)
+	}
+	if th := got["thudarum 2025"]; th.Files != 2 || th.Channels != 2 || th.Series ||
+		fmt.Sprint(th.Resolutions) != "[1080p 720p]" {
+		t.Errorf("thudarum: %+v", th)
+	}
+	if _, ok := got["drishyam 0"]; !ok {
+		t.Error("drishyam with no year should stay apart from its two years")
+	}
+	if d := got["dark 2017"]; !d.Series || d.Files != 2 {
+		t.Errorf("dark: %+v", d)
+	}
+	if list[0].Key != "dark" {
+		t.Errorf("newest first: %s", list[0].Key)
+	}
+
+	if list, total := must2(s.Titles(ctx, TitleQuery{Text: "drish", Limit: 2}))(t); total != 3 || len(list) != 2 {
+		t.Errorf("filter and limit: %d %+v", total, list)
+	}
+	if files := must(s.TitleFiles(ctx, "thudarum", 0))(t); len(files) != 2 || len(files[0].Places) != 2 {
+		t.Errorf("year 0 of a one-year title is that year: %+v", files)
+	}
+	if files := must(s.TitleFiles(ctx, "drishyam", 2021))(t); len(files) != 1 {
+		t.Errorf("drishyam 2021: %+v", files)
+	}
+
+	must(0, s.MarkFetched(ctx, dark1))(t)
+	for _, h := range must(s.TitleFiles(ctx, "dark", 2017))(t) {
+		if h.Fetched != (h.ReleaseID == dark1) {
+			t.Errorf("fetched: %+v", h)
+		}
 	}
 }

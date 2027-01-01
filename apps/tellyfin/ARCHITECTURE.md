@@ -58,7 +58,7 @@ internal/metadata/   title information           ── Provider       (tmdb, on
 internal/library/    the file job                names and moves videos into the library, duplicates, Jellyfin scans
 internal/search/     finding releases            ── Provider       (local index; later live telegram, a Stremio addon)
 internal/chat/       talking to you              ── Command (a cobra command), Messenger; Router reads Saved Messages
-internal/web/        the index page              read-only channels, files and search; /healthz (html/template, htmx, Pico.css, embedded)
+internal/web/        the index page              titles, channels, search, status, download buttons; /healthz (html/template, htmx, Pico.css, embedded)
 internal/telegram/   gotd client, session, updates, history pages; implements chat.Messenger
 ```
 
@@ -81,6 +81,7 @@ then River's. River uses its own one-connection pool to the same file, as its SQ
 |---|---|
 | `channel` | Telegram channel: id, access_hash, username, title, `indexed`, status (`active`/`left`/`deleted`/`unreachable`), backfill cursor, newest indexed message |
 | `media` | A movie or show: kind (`movie`/`series`/`anime`/`other`), tmdb/imdb/tvdb ids, title, original title, year, language |
+| `release.title_key`, `release.fetched_at` | The parsed title normalized, grouping the index page's titles; when a download of the file finished (migration 0005) |
 | `alias` | Normalized name → media, with its source (`user`: a link, answer or group of yours; `tmdb`: a clear search match). `/alias` lists them, `/alias remove` forgets one |
 | `file_group` | A group (`/group`): its show (a `media` row), when it was opened and last given a file, when it was closed |
 | `group_file` | A file sent while a group was open, numbered from 1: name, the message you sent, its status message (the receipt), its download job, state (`in`/`alone`/`removed`) and where it was filed |
@@ -164,25 +165,44 @@ You opt channels in; their files become searchable without asking Telegram at se
 
 ### Index page
 
-A read-only web page of the index, served by the bot itself on `HTTP_ADDR` (default `:8080`;
-empty turns it off). Everything it needs (templates, htmx 2.0.4, Pico.css 2.0.6, a small stylesheet)
-is embedded in the binary, so it needs no build step and no internet.
+A web page served by the bot itself on `HTTP_ADDR` (default `:8080`; empty turns it off).
+Everything it needs (templates, htmx 2.0.4, Pico.css 2.0.6, a small stylesheet) is embedded in the
+binary, so it needs no build step and no internet.
 
-- **Channels** (`/`): every channel that is indexed, a drop channel, or has files: its role, files,
-  backfill progress and when its newest file was posted. Refreshes itself every 30 seconds.
-  Backfill progress is how far below the newest message id the backfill has reached, since ids
-  count up from 1 within a channel.
-- **A channel** (`/channels/{id}`): its files, newest post first, with what the parser read
-  (title, episode, quality, languages, size); older ones load as you scroll. Each links to the
-  post in Telegram.
+- **Titles** (`/`): the index grouped by title, newest post first, with a filter. Files are
+  grouped by their parsed title normalized (`release.title_key`: "THUDARUM", "Thudarum" and
+  "thudarum" are one) and year; a file naming no year joins its title's only year, and stays apart
+  when there are several ("Drishyam" 2013 and 2021). Each row: movie or series, files, qualities,
+  languages, channels, newest post.
+- **A title** (`/title?k=…&y=…`): a movie's versions, each with its posts and a Download button;
+  a series' seasons, each episode with its versions (a pack appears under every episode it has).
+  ✓ marks a file downloaded before (`release.fetched_at`, set when its download finishes).
+- **Season and series download**: pick seasons, quality and language; the page shows the plan
+  before anything is queued. Per episode it takes the best version: the quality picked (else the
+  highest), the language picked, a single episode before a pack, the one posted in most places,
+  then the smaller. Episodes downloaded before are skipped, and a pack chosen for one episode
+  covers the others it has. An episode with nothing matching gets the best there is, marked ≠.
+  Episodes with no season ("Ep 04") count as season 1.
+- **Downloads** queue the file exactly as `/get #id` does: status message in Saved Messages, then
+  identification and filing. They are POSTs, refused when the browser says they come from another
+  site (Go's `http.CrossOriginProtection`), so a page elsewhere cannot queue downloads through
+  your Access session.
+- **Channels** (`/channels`, `/channels/{id}`): every indexed or drop channel with its backfill
+  progress (how far below the newest message id the backfill has reached); a channel's files,
+  newest first, loading as you scroll, each linking to its post in Telegram.
 - **Search** (`/search?q=`): as you type, through the same parsing and ranking as `/search`.
+- **Status** (`/status`, refreshing every 5 seconds): the Telegram connection; questions waiting
+  for your reply (passwords, which title, duplicates, group mismatches); running jobs with their
+  progress; queued jobs and retries with the last error; channels still backfilling; and jobs
+  that finished lately (River keeps done jobs a day, failed and cancelled ones a week).
 - **`/healthz`**: `ok`, or 503 while Telegram is disconnected.
 
 It has no login: it is reached only through the Cloudflare tunnel (a route such as
 `tellyfin.alenalex.me` → `http://tellyfin:8080`), behind Cloudflare Access, and no port is published
-on the VPS. Containers on the same Docker network can reach it, which is fine while it only reads.
-Once it gets controls (pausing a backfill, removing a channel, starting a download), it should sign
-you in itself, with Zitadel over OpenID Connect, since Access's home-network Bypass sends no token.
+on the VPS. Containers on the same Docker network can reach it, including its download buttons.
+If that ever matters, or the page gets more controls (pausing a backfill, removing a channel), it
+should sign you in itself, with Zitadel over OpenID Connect, since Access's home-network Bypass
+sends no token.
 
 ## Downloads
 

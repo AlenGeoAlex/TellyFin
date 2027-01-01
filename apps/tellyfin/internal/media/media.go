@@ -9,7 +9,16 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
+
+// Normalize is a title for comparing and grouping: lower case, letters and digits of any
+// script, single spaces, "&" as "and", no leading "the".
+func Normalize(s string) string {
+	s = strings.ReplaceAll(strings.ToLower(s), "&", " and ")
+	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+	return strings.TrimPrefix(s, "the ")
+}
 
 // FileExts are the file types worth indexing or downloading: video containers, archives
 // (often split, password-protected releases) and DLC containers.

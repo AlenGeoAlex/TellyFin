@@ -61,6 +61,12 @@ func (d *Downloads) getCommand() *cobra.Command {
 	}
 }
 
+// Get queues an indexed file for download, as /get does, with its status message in
+// Saved Messages. The index page's download buttons use it.
+func (d *Downloads) Get(ctx context.Context, releaseID int64) error {
+	return d.get(ctx, releaseID, Hints{})
+}
+
 // get queues one release. Its status message is the reply; nothing else is said.
 func (d *Downloads) get(ctx context.Context, id int64, hints Hints) error {
 	r, err := d.store.ReleaseFile(ctx, id)

@@ -152,13 +152,19 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	router.Add(downloads.Commands()...)
 	router.Add(files.Commands()...)
 
+	runner := jobs.NewRunner(db, log, jobs.Options{})
+	indexer.Register(runner)
+	downloads.Register(runner)
+	files.Register(runner)
+
 	if cfg.HTTP.Addr != "" { // the index page and /healthz
-		site, err := web.New(db, indexer, func() error {
-			if !tgc.Connected() {
-				return errors.New("not connected to Telegram")
-			}
-			return nil
-		}, log)
+		site, err := web.New(web.Deps{Store: db, Catalog: indexer, Download: downloads, Jobs: runner,
+			Healthy: func() error {
+				if !tgc.Connected() {
+					return errors.New("not connected to Telegram")
+				}
+				return nil
+			}}, log)
 		if err != nil {
 			return err
 		}
@@ -168,11 +174,6 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			}
 		}()
 	}
-
-	runner := jobs.NewRunner(db, log, jobs.Options{})
-	indexer.Register(runner)
-	downloads.Register(runner)
-	files.Register(runner)
 
 	// Jobs run only while Telegram is connected, since nearly all of them need it.
 	err = tgc.Run(ctx, func(ctx context.Context, api *tg.Client) error {

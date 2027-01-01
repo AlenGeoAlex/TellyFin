@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TellyFin · Index</title>
+<title>TellyFin</title>
 <link rel="stylesheet" href="/static/pico.min.css">
 <link rel="stylesheet" href="/static/site.css">
 <script src="/static/htmx.min.js" defer></script>
@@ -11,10 +11,15 @@
 <body hx-boost="true">
 <header class="container">
   <nav>
-    <ul><li><a href="/"><strong>TellyFin</strong> · Index</a></li></ul>
+    <ul>
+      <li><strong>TellyFin</strong></li>
+      <li><a href="/" {{if eq .Nav "titles"}}aria-current="page"{{end}}>Titles</a></li>
+      <li><a href="/channels" {{if eq .Nav "channels"}}aria-current="page"{{end}}>Channels</a></li>
+      <li><a href="/status" {{if eq .Nav "status"}}aria-current="page"{{end}}>Status</a></li>
+    </ul>
     <ul><li>
       <form action="/search" role="search">
-        <input type="search" name="q" placeholder="silo s2e4, kombuseevi 2025…" value="{{.Query}}" aria-label="Search the index"
+        <input type="search" name="q" placeholder="Search files: silo s2e4, kombuseevi 2025…" value="{{.Query}}" aria-label="Search the index"
           hx-get="/search" hx-trigger="input changed delay:400ms, search" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="true">
       </form>
     </li></ul>
@@ -24,10 +29,16 @@
 </body>
 </html>
 {{define "file-cells"}}
-  <td>{{.Title}}{{if .Year}} <small>({{.Year}})</small>{{end}}</td>
+  <td><a href="/title?k={{key .Title}}&amp;y={{.Year}}">{{.Title}}</a>{{if .Year}} <small>({{.Year}})</small>{{end}}</td>
   <td>{{episode .}}</td>
-  <td>{{.Resolution}}{{if .Codec}} <small>{{.Codec}}</small>{{end}}</td>
-  <td>{{join .Languages ", "}}</td>
+  {{template "quality" .}}
   <td class="num">{{size .Size}}</td>
   <td class="name" title="{{.FileName}}">{{.FileName}}</td>
 {{end}}
+{{define "quality"}}
+  <td>{{.Resolution}}{{if .Codec}} <small>{{.Codec}}</small>{{end}}</td>
+  <td>{{range $i, $l := .Languages}}{{if $i}}, {{end}}{{lang $l}}{{end}}</td>
+{{end}}
+{{define "places"}}{{range $i, $p := .}}{{if $i}}<br>{{end}}<a href="{{link $p}}" target="_blank" rel="noopener">{{or $p.Channel "a chat"}}</a>{{end}}{{end}}
+{{define "get"}}{{if .Fetched}}<span class="ok" title="downloaded before">✓ have</span>
+  {{else}}<button class="outline small" hx-post="/download" hx-vals='{"id": "{{.ReleaseID}}"}' hx-swap="outerHTML">Download</button>{{end}}{{end}}

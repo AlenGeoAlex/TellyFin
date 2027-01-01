@@ -86,12 +86,12 @@ func insertRelease(ctx context.Context, tx *sql.Tx, r NewRelease, now time.Time)
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO release (file_name, caption, size, duration, resolution, codec, source_tag, audio_langs,
 			release_group, parsed_from, parsed_kind, parsed_title, parsed_year, parsed_season,
-			parsed_episode, parsed_episode_last, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			parsed_episode, parsed_episode_last, title_key, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.FileName, nullString(r.Caption), r.Size, int64(r.Duration.Seconds()), nullString(r.Resolution),
 		nullString(r.Codec), nullString(r.Source), nullString(strings.Join(r.Languages, ",")),
 		nullString(r.ReleaseGroup), nullString(r.ParsedFrom), nullString(r.Kind), r.Title, nullInt(r.Year),
-		nullInt(r.Season), nullInt(r.Episode), nullInt(r.EpisodeLast), now.Unix())
+		nullInt(r.Season), nullInt(r.Episode), nullInt(r.EpisodeLast), nullString(media.Normalize(r.Title)), now.Unix())
 	if err != nil {
 		return 0, err
 	}

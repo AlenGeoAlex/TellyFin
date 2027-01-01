@@ -35,6 +35,7 @@ type Hit struct {
 	Size        int64
 	FileName    string
 	PostedAt    time.Time
+	Fetched     bool // a download of it finished
 	Places      []Place
 	Score       float64 // share of the query's trigrams found, 0..1
 }
@@ -141,13 +142,13 @@ func (s *Store) ChannelFiles(ctx context.Context, chatID int64, below, limit int
 // hitColumns are the release columns scanHit reads, for queries aliasing release as r.
 const hitColumns = `r.id, IFNULL(r.parsed_kind, ''), r.parsed_title, IFNULL(r.parsed_year, 0), IFNULL(r.parsed_season, 0),
 	IFNULL(r.parsed_episode, 0), IFNULL(r.parsed_episode_last, 0), IFNULL(r.resolution, ''), IFNULL(r.codec, ''),
-	IFNULL(r.source_tag, ''), IFNULL(r.audio_langs, ''), IFNULL(r.size, 0), r.file_name`
+	IFNULL(r.source_tag, ''), IFNULL(r.audio_langs, ''), IFNULL(r.size, 0), r.file_name, r.fetched_at IS NOT NULL`
 
 // scanHit reads hitColumns into h, then any further columns into more.
 func scanHit(rows *sql.Rows, h *Hit, more ...any) error {
 	var langs string
 	dest := append([]any{&h.ReleaseID, &h.Kind, &h.Title, &h.Year, &h.Season, &h.Episode, &h.EpisodeLast,
-		&h.Resolution, &h.Codec, &h.Source, &langs, &h.Size, &h.FileName}, more...)
+		&h.Resolution, &h.Codec, &h.Source, &langs, &h.Size, &h.FileName, &h.Fetched}, more...)
 	if err := rows.Scan(dest...); err != nil {
 		return err
 	}

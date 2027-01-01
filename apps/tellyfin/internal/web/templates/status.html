@@ -1,0 +1,76 @@
+{{define "main"}}
+<main class="container">
+  <hgroup><h2>Status</h2><p>Everything TellyFin is doing. Refreshes every 5 seconds.</p></hgroup>
+  {{template "live" .}}
+</main>
+{{end}}
+
+{{define "live"}}
+<div id="live" hx-get="/status" hx-trigger="every 5s" hx-target="#live" hx-swap="outerHTML" hx-disinherit="*">
+  <p>{{if .Connected}}<span class="ok">● Connected to Telegram</span>{{else}}<span class="bad">● Not connected to Telegram</span>: jobs wait until it is back.{{end}}</p>
+
+  {{if or .Prompts .Questions}}
+  <article class="attention">
+    <header><strong>Waiting for you</strong>: reply to the message in Telegram to answer.</header>
+    <ul>
+      {{range .Prompts}}<li>{{prompt .Kind}}{{if .Name}}: <span class="name">{{.Name}}</span>{{end}}
+        · <small>{{if .ChatID}}in {{or (index $.Names .ChatID) "a drop channel"}}{{else}}in Saved Messages{{end}}, asked {{ago .AskedAt}}</small></li>{{end}}
+      {{range .Questions}}<li>❓ job {{.JobID}}: {{.Text}} · <small>asked {{ago .AskedAt}}</small></li>{{end}}
+    </ul>
+  </article>
+  {{end}}
+
+  <h3>Running</h3>
+  {{if .Running}}
+  <table class="striped">
+    <thead><tr><th>Job</th><th>What</th><th>Progress</th><th>Started</th></tr></thead>
+    <tbody>
+    {{range .Running}}
+      <tr><td>{{.ID}}</td><td>{{kind .Kind}}{{if gt .Attempt 1}} <small>attempt {{.Attempt}}</small>{{end}}</td>
+        <td class="progress">{{.Message}}</td><td>{{since .Started $.Now}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}<p><small>Nothing running.</small></p>{{end}}
+
+  <h3>Queued</h3>
+  {{if .Queued}}
+  <table class="striped">
+    <thead><tr><th>Job</th><th>What</th><th>File or channel</th><th>When</th></tr></thead>
+    <tbody>
+    {{range .Queued}}
+      <tr><td>{{.ID}}</td><td>{{kind .Kind}}</td><td>{{template "subject" (dict "J" . "Names" $.Names)}}</td>
+        <td>{{if eq .State "retryable"}}<span class="warn">retry</span> {{since .At $.Now}}{{if .Error}}<br><small class="bad">{{.Error}}</small>{{end}}{{else}}{{if .At.After $.Now}}{{since .At $.Now}}{{else}}next{{end}}{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}<p><small>Nothing queued.</small></p>{{end}}
+
+  {{if .Backfilling}}
+  <h3>Backfilling</h3>
+  <table class="striped">
+    <tbody>
+    {{range .Backfilling}}
+      <tr><td><a href="/channels/{{.ID}}">{{.Title}}</a></td><td><progress value="{{.BackfillShare}}" max="1"></progress> <small>{{percent .BackfillShare}}</small></td><td class="num">{{plural .Releases "file"}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{end}}
+
+  <h3>Recently finished</h3>
+  {{if .Finished}}
+  <table class="striped">
+    <thead><tr><th>Job</th><th>What</th><th>File or channel</th><th>Result</th><th>Ended</th></tr></thead>
+    <tbody>
+    {{range .Finished}}
+      <tr><td>{{.ID}}</td><td>{{kind .Kind}}</td><td>{{template "subject" (dict "J" . "Names" $.Names)}}</td>
+        <td>{{if eq .State "completed"}}<span class="ok">done</span>{{else if eq .State "cancelled"}}cancelled{{if .Error}}<br><small>{{.Error}}</small>{{end}}{{else}}<span class="bad">failed</span>{{if .Error}}<br><small class="bad">{{.Error}}</small>{{end}}{{end}}</td>
+        <td>{{since .At $.Now}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{else}}<p><small>Nothing finished lately.</small></p>{{end}}
+</div>
+{{end}}
+
+{{define "subject"}}{{with .J}}{{if .Name}}<span class="name" title="{{.Name}}">{{.Name}}</span>{{else if .ChannelID}}{{or (index $.Names .ChannelID) .ChannelID}}{{end}}{{end}}{{end}}

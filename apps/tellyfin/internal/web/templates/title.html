@@ -1,0 +1,98 @@
+{{define "main"}}
+<main class="container">
+  <hgroup>
+    <h2>{{.T.Title}}{{if .T.Year}} <small>({{.T.Year}})</small>{{end}}</h2>
+    <p>{{if .T.Series}}Series · {{len .T.Seasons}} {{if eq (len .T.Seasons) 1}}season{{else}}seasons{{end}}{{else}}Movie{{end}} · {{plural .T.Files "file"}}</p>
+  </hgroup>
+
+  {{if .T.Movie}}
+  <h3>{{if .T.Series}}Files without an episode{{else}}Versions{{end}}</h3>
+  <figure>
+  <table class="striped">
+    <thead><tr><th>Quality</th><th>Languages</th><th class="num">Size</th><th>File</th><th>Posted in</th><th></th></tr></thead>
+    <tbody>
+    {{range .T.Movie}}
+      <tr>{{template "quality" .}}<td class="num">{{size .Size}}</td><td class="name" title="{{.FileName}}">{{.FileName}}</td>
+        <td>{{template "places" .Places}}</td><td>{{template "get" .}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </figure>
+  {{end}}
+
+  {{if .T.Seasons}}
+  {{template "plan" .}}
+  {{range .T.Seasons}}
+  <details {{if eq (len $.T.Seasons) 1}}open{{end}}>
+    <summary><strong>Season {{.Number}}</strong> · {{plural (len .Episodes) "episode"}}</summary>
+    <table class="striped episodes">
+      <thead><tr><th>Episode</th><th>Versions</th></tr></thead>
+      <tbody>
+      {{range .Episodes}}
+        <tr>
+          <td>{{if .Number}}E{{printf "%02d" .Number}}{{else}}whole season{{end}}{{if .Have}} <span class="ok" title="a version was downloaded">✓</span>{{end}}</td>
+          <td><ul class="versions">
+          {{range .Files}}
+            <li>{{.Resolution}}{{if .Languages}} · {{range $i, $l := .Languages}}{{if $i}}, {{end}}{{lang $l}}{{end}}{{end}} · {{size .Size}}
+              {{if gt .EpisodeLast .Episode}} · <small>pack {{episode .}}</small>{{end}}
+              · <small>{{template "places" .Places}}</small> {{template "get" .}}
+              <br><small class="name" title="{{.FileName}}">{{.FileName}}</small></li>
+          {{end}}
+          </ul></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </details>
+  {{end}}
+  {{end}}
+</main>
+{{end}}
+
+{{define "plan"}}
+<article id="plan">
+  <header><strong>Download {{if .Season}}season {{.Season}}{{else}}the series{{end}}</strong>: one version per episode; episodes you have are skipped.</header>
+  <form hx-get="/title" hx-trigger="change" hx-target="#plan" hx-swap="outerHTML" class="grid">
+    <input type="hidden" name="k" value="{{.T.Key}}"><input type="hidden" name="y" value="{{.T.Year}}">
+    <label>Seasons
+      <select name="season">
+        <option value="">all</option>
+        {{range .T.Seasons}}<option value="{{.Number}}" {{if eq (printf "%d" .Number) $.Season}}selected{{end}}>season {{.Number}}</option>{{end}}
+      </select>
+    </label>
+    <label>Quality
+      <select name="res">
+        <option value="">best there is</option>
+        {{range .Resolutions}}<option {{if eq . $.Prefs.Resolution}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <label>Language
+      <select name="lang">
+        <option value="">any</option>
+        {{range .Languages}}<option value="{{.}}" {{if eq . $.Prefs.Language}}selected{{end}}>{{lang .}}</option>{{end}}
+      </select>
+    </label>
+  </form>
+  {{if .Plan}}
+  <table class="striped">
+    <thead><tr><th>Episodes</th><th>Quality</th><th>Languages</th><th class="num">Size</th><th>File</th></tr></thead>
+    <tbody>
+    {{range .Plan}}
+      <tr>
+        <td>S{{printf "%02d" .Season}} {{eps .Episodes}}{{if not .Matches}} <span class="warn" title="no version with the quality and language picked; this is the best there is">≠</span>{{end}}</td>
+        {{template "quality" .File}}
+        <td class="num">{{size .File.Size}}</td>
+        <td class="name" title="{{.File.FileName}}">{{.File.FileName}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  <form hx-post="/download" hx-target="this" hx-swap="outerHTML">
+    {{range .Plan}}<input type="hidden" name="id" value="{{.File.ReleaseID}}">{{end}}
+    <button type="submit">Download {{plural (len .Plan) "file"}} · {{size .PlanSize}}</button>
+  </form>
+  {{else}}
+  <p>Nothing to download: every episode here was downloaded before.</p>
+  {{end}}
+</article>
+{{end}}

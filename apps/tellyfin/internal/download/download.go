@@ -199,6 +199,11 @@ func (d *Downloads) finish(ctx context.Context, st *status, job jobs.Job, req Re
 		return jobs.Permanent(err)
 	}
 	d.removeParts(job.ID())
+	if req.ReleaseID != 0 { // the index page then shows it as downloaded
+		if err := d.store.MarkFetched(ctx, req.ReleaseID); err != nil {
+			d.log.Warn("could not mark the file downloaded", "release", req.ReleaseID, "err", err)
+		}
+	}
 	st.done(ctx, final, d.file(ctx, library.Request{Path: final, Name: name, Caption: req.Caption,
 		IDs: req.Hints.IDs, Kind: req.Hints.Kind, Status: req.Status, StatusChat: req.StatusChat, Group: req.Group}))
 	return nil

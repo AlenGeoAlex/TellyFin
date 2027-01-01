@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 )
 
 // RememberPassword records an archive password that worked.
@@ -58,4 +59,35 @@ func (s *Store) Answered(ctx context.Context, chatID int64, messageID int) (Prom
 		return p, false, nil
 	}
 	return p, err == nil, err
+}
+
+// OpenPrompt is a question TellyFin asked in a message that no reply has answered yet.
+type OpenPrompt struct {
+	ChatID    int64 // 0 for Saved Messages
+	MessageID int
+	Kind      string
+	Name      string // the file (or archive) it is about, when the payload names one
+	AskedAt   time.Time
+}
+
+// OpenPrompts lists the unanswered questions, oldest first.
+func (s *Store) OpenPrompts(ctx context.Context) ([]OpenPrompt, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT chat_id, message_id, kind,
+		COALESCE(json_extract(payload, '$.name'), json_extract(payload, '$.set'), ''), created_at
+		FROM prompt ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []OpenPrompt
+	for rows.Next() {
+		var p OpenPrompt
+		var at int64
+		if err := rows.Scan(&p.ChatID, &p.MessageID, &p.Kind, &p.Name, &at); err != nil {
+			return nil, err
+		}
+		p.AskedAt = time.Unix(at, 0)
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

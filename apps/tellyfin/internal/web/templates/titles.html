@@ -1,0 +1,41 @@
+{{define "main"}}
+<main class="container">
+  <hgroup>
+    <h2>Titles</h2>
+    <p>{{.Total}} titles in the index, newest post first. Files are grouped by the title their names give.</p>
+  </hgroup>
+  <form action="/">
+    <input type="search" name="q" value="{{.Filter}}" placeholder="Filter titles…" aria-label="Filter titles"
+      hx-get="/" hx-trigger="input changed delay:400ms, search" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="true">
+  </form>
+  {{if .Titles}}
+  <figure>
+  <table class="striped">
+    <thead><tr><th>Title</th><th>Type</th><th class="num">Files</th><th>Quality</th><th>Languages</th><th class="num">Channels</th><th>Newest</th></tr></thead>
+    <tbody>
+    {{range .Titles}}
+      <tr>
+        <td><a href="/title?k={{.Key}}&amp;y={{.Year}}">{{.Title}}</a>{{if .Year}} <small>({{.Year}})</small>{{end}}</td>
+        <td>{{if .Series}}series{{else}}movie{{end}}</td>
+        <td class="num">{{.Files}}</td>
+        <td>{{join .Resolutions ", "}}</td>
+        <td>{{range $i, $l := .Languages}}{{if $i}}, {{end}}{{lang $l}}{{end}}</td>
+        <td class="num">{{.Channels}}</td>
+        <td>{{ago .Newest}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </figure>
+  <nav class="pages">
+    {{if .Prev}}<a href="/?q={{.Filter}}&amp;page={{.Prev}}">« previous</a>{{end}}
+    <span>page {{.Page}}</span>
+    {{if .Next}}<a href="/?q={{.Filter}}&amp;page={{.Next}}">next »</a>{{end}}
+  </nav>
+  {{else if .Filter}}
+  <p>No title matches “{{.Filter}}”.</p>
+  {{else}}
+  <p>Nothing indexed yet. Send <code>/index add @channel</code> in Saved Messages.</p>
+  {{end}}
+</main>
+{{end}}
